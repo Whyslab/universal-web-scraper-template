@@ -1,21 +1,27 @@
 # 🕷️ Universal Stealth Web Scraper
 
-![Python](https://img.shields.io/badge/Python-3.9%2B-blue?style=flat-square&logo=python)
-![Playwright](https://img.shields.io/badge/Playwright-Async-green?style=flat-square)
-![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.9%2B-blue?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Playwright-Async-green?style=for-the-badge&logo=playwright&logoColor=white" alt="Playwright">
+  <img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="License">
+</p>
 
-A production-ready, asynchronous web scraping template built with **Playwright** and **BeautifulSoup**. Designed to bypass basic bot protections (Cloudflare, DataDome) and extract data reliably into JSON or CSV.
+A production-ready, asynchronous web scraping template built with **Playwright** and **BeautifulSoup**. It is specifically designed to evade basic bot protection systems (like Cloudflare or DataDome) and reliably extract structured data into JSON or CSV formats.
 
-Perfect for lead generation, price tracking, market research, and automated data pipelines.
+Perfect for lead generation, price monitoring, market research, and building automated data pipelines.
+
+---
 
 ## 🚀 Features
 
-- 🥷 **Stealth Mode**: Integrated `playwright-stealth` to evade bot detection.
-- ⚡ **Async Architecture**: Non-blocking scraping using `asyncio` for high performance.
-- 🛡️ **Robust Error Handling**: Built-in timeouts, retry logic, and graceful failure management.
-- 🌐 **Proxy Support**: Easily route traffic through residential or datacenter proxies.
-- 💾 **Multi-Format Export**: Save results directly to `.json` or `.csv`.
-- ⚙️ **CLI Interface**: Run and configure scrapes directly from your terminal using `argparse`.
+- 🥷 **Stealth Mode:** Pre-configured with `playwright-stealth` to camouflage automation footprints.
+- ⚡ **Async Architecture:** Non-blocking operations powered by `asyncio` for maximum performance.
+- 🛡️ **Robust Error Handling:** Built-in timeouts, retry mechanisms, and graceful failure management.
+- 🌐 **Proxy Support:** Seamless traffic routing through residential or datacenter proxies.
+- 💾 **Multi-Format Export:** Extract directly to `.json`, `.csv`, or both simultaneously.
+- ⚙️ **CLI Interface:** Run and configure your scrapers directly from the terminal via `argparse`.
+
+---
 
 ## 🛠️ Tech Stack
 
@@ -24,57 +30,77 @@ Perfect for lead generation, price tracking, market research, and automated data
 - **BeautifulSoup4** (HTML parsing)
 - **Asyncio** (Concurrency)
 
+---
+
 ## 📦 Installation
 
-1. Clone the repository:
-   ````
-   git clone https://github.com/Whyslab/universal-web-scraper.git
-   cd universal-web-scraper
-   Install dependencies:
-   pip install -r requirements.txt
-   Install Playwright browsers:
-   playwright install chromium
+1. **Clone the repository:**
+
    ```bash
+   git clone [https://github.com/Whyslab/universal-web-scraper-template.git](https://github.com/Whyslab/universal-web-scraper-template.git)
+   cd universal-web-scraper-template
+   ```
 
+2. **Install dependencies:**
 
-   ````
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-💻 Usage
-Run the scraper from your terminal by specifying the URL and the CSS selector of the elements you want to extract.
-Basic Example (Extracting all H2 tags):
-python scraper.py --url "https://example.com" --selector "h2" --format both
-Advanced Example (With Proxy & Custom Output Name):
-python scraper.py --url "https://target-site.com/products" --selector "div.product-card" --output "products_data" --format csv --proxy "http://user:pass@123.45.67.89:8000"
-CLI Arguments
-Argument
-Description
-Required
---url
-Target webpage URL
-✅
---selector
-CSS selector for target elements (e.g., .price, h1)
-✅
---output
-Base filename for exported data (default: results)
-❌
---format
-Export format: json, csv, or both (default: both)
-❌
---proxy
-Proxy server URL
-❌
-🧩 Customization Guide
-To adapt this template for complex websites (like React/Vue SPAs):
+3. **Install Playwright Chromium browser:**
+   ```bash
+   playwright install chromium
+   ```
 
-    Open scraper.py.
-    Locate the scrape_data function.
-    Replace the basic CSS selector logic with Playwright's explicit waits if the data loads dynamically via API.
-    (Pro-Tip) Intercept XHR/Fetch API requests using page.on('response', ...) to grab raw JSON data directly from the site's internal API, bypassing HTML parsing entirely!
+---
 
-⚠️ Disclaimer
-This tool is provided for educational and legitimate purposes only (e.g., scraping your own properties, public APIs, or sites where you have permission). Always respect a website's robots.txt and Terms of Service. The author is not responsible for any misuse of this code.
-📄 License
-MIT License. Free to use, modify, and distribute.
-💡 Need a custom scraper or bot? I am available for freelance micro-tasks. Check out my GitHub Profile
-for more automation tools!
+## 💻 Usage
+
+Run the scraper from your terminal by specifying the target URL and the CSS selector of the elements you want to extract.
+
+### Basic Example (Extracting all H2 tags)
+
+```bash
+python scraper.py --url "[https://example.com](https://example.com)" --selector "h2" --format both
+```
+
+### Advanced Example (With Proxy & Custom Output Name)
+
+```bash
+python scraper.py --url "[https://target-site.com/products](https://target-site.com/products)" --selector "div.product-card" --output "products_data" --format csv --proxy "[http://user:pass@123.45.67.89:8000](http://user:pass@123.45.67.89:8000)"
+```
+
+### CLI Arguments
+
+| Argument     | Description                                             | Required |  Default  |
+| :----------- | :------------------------------------------------------ | :------: | :-------: |
+| `--url`      | Target webpage URL                                      |    ✅    |  _None_   |
+| `--selector` | CSS selector for target elements (e.g., `.price`, `h1`) |    ✅    |  _None_   |
+| `--output`   | Base filename for exported data                         |    ❌    | `results` |
+| `--format`   | Export format: `json`, `csv`, or `both`                 |    ❌    |  `both`   |
+| `--proxy`    | Proxy server URL (`http://...`)                         |    ❌    |  _None_   |
+
+---
+
+## 🧩 Customization Guide
+
+To adapt this template for highly dynamic websites (like React, Vue, or Angular SPAs):
+
+1. Open `scraper.py`.
+2. Locate the `scrape_data` function.
+3. Replace basic CSS selector logic with Playwright's explicit waits (`page.wait_for_selector(...)`) if data loads asynchronously.
+4. 💡 **Pro-Tip:** Intercept XHR/Fetch API requests using `page.on('response', ...)` to grab raw JSON data directly from the site's internal API, bypassing HTML parsing entirely!
+
+---
+
+## ⚠️ Disclaimer
+
+> This tool is provided for educational and legitimate purposes only (e.g., scraping your own properties, public APIs, or sites where you have explicit permission). Always respect a website's `robots.txt` and Terms of Service. The author is not responsible for any misuse of this code.
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+---
+
+💡 **Need a custom scraper or automation bot?** I am available for freelance micro-tasks. Check out my [GitHub Profile](https://github.com/Whyslab) for more automation tools!
