@@ -1,93 +1,122 @@
-import asyncio
-import json
-import csv
-import logging
 import argparse
-from bs4 import BeautifulSoup
-from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeout
-from playwright_stealth import stealth_async
+import asyncio
+import csv
+import json
+import logging
+import random
 
-# Настройка красивого логирования
+from bs4 import BeautifulSoup
+from playwright.async_api import TimeoutError as PlaywrightTimeout
+from playwright.async_api import async_playwright
+from playwright_stealth import Stealth
+
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s | %(levelname)s | %(message)s',
-    datefmt='%H:%M:%S'
+    format="%(asctime)s | %(levelname)s | %(message)s",
+    datefmt="%H:%M:%S",
 )
 
-async def scrape_data(url: str, selector: str, proxy: str = None):
-    """
-    Асинхронный парсер с поддержкой stealth-режима и прокси.
-    """
+DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
+
+
+async def _fetch_once(url: str, selector: str, proxy: str | None) -> list[dict]:
+    """Run a single scrape attempt. Raises on failure so the caller can retry."""
     proxy_settings = {"server": proxy} if proxy else None
-    
+
     async with async_playwright() as p:
-        browser = await p.chromium.launch(
-            headless=True,
-            proxy=proxy_settings
-        )
-        context = await browser.new_context(
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-        )
-        page = await context.new_page()
-        await stealth_async(page)
-
+        browser = await p.chromium.launch(headless=True, proxy=proxy_settings)
         try:
-            logging.info(f"🚀 Запуск парсинга: {url}")
-            await page.goto(url, timeout=30000, wait_until="domcontentloaded")
-            
-            # Явное ожидание появления данных (защита от пустых страниц)
-            if selector:
-                await page.wait_for_selector(selector, timeout=10000)
-            
-            content = await page.content()
-            soup = BeautifulSoup(content, 'html.parser')
-            
-            data = []
-            # Динамический поиск по переданному селектору
-            for item in soup.select(selector):
-                data.append({"content": item.get_text(strip=True)})
-                
-            logging.info(f"✅ Успешно спарсено элементов: {len(data)}")
-            return data
+            context = await browser.new_context(user_agent=DEFAULT_USER_AGENT)
+            page = await context.new_page()
+            await Stealth().apply_stealth_async(page)
 
-        except PlaywrightTimeout:
-            logging.error("❌ Таймаут: страница не загрузилась или элемент не найден.")
-            return []
-        except Exception as e:
-            logging.error(f"❌ Критическая ошибка: {e}")
-            return []
+            await page.goto(url, timeout=30_000, wait_until="domcontentloaded")
+
+            # Wait for the data itself, not just the document — guards against
+            # a page that returns 200 before the content is rendered.
+            if selector:
+                await page.wait_for_selector(selector, timeout=10_000)
+
+            soup = BeautifulSoup(await page.content(), "html.parser")
+            return [{"content": item.get_text(strip=True)} for item in soup.select(selector)]
         finally:
             await browser.close()
 
-def save_results(data: list, filename: str, format: str):
+
+async def scrape_data(
+    url: str,
+    selector: str,
+    proxy: str | None = None,
+    retries: int = 3,
+) -> list[dict]:
+    """
+    Scrape `selector` from `url` through a stealth-patched headless Chromium.
+
+    Transient failures (timeouts, dropped connections, a proxy hiccup) are retried
+    with exponential backoff plus jitter, so a single flaky request does not end
+    the run. Returns an empty list once the attempts are exhausted.
+    """
+    for attempt in range(1, retries + 1):
+        try:
+            logging.info("Scraping %s (attempt %d/%d)", url, attempt, retries)
+            data = await _fetch_once(url, selector, proxy)
+            logging.info("Scraped %d element(s)", len(data))
+            return data
+        except PlaywrightTimeout:
+            reason = "timed out: page did not load or the selector never appeared"
+        except Exception as exc:  # noqa: BLE001 - retry on any transport-level failure
+            reason = f"failed: {exc}"
+
+        if attempt == retries:
+            logging.error("Giving up after %d attempts — %s", retries, reason)
+            return []
+
+        # Exponential backoff with jitter, so parallel runs do not retry in lockstep.
+        delay = 2 ** (attempt - 1) + random.uniform(0, 1)
+        logging.warning("Attempt %d %s — retrying in %.1fs", attempt, reason, delay)
+        await asyncio.sleep(delay)
+
+    return []
+
+
+def save_results(data: list[dict], filename: str, format: str) -> None:
     if not data:
-        logging.warning("Нет данных для сохранения.")
+        logging.warning("Nothing to save.")
         return
 
-    if format in ['json', 'both']:
-        with open(f"{filename}.json", 'w', encoding='utf-8') as f:
+    written = []
+    if format in ("json", "both"):
+        with open(f"{filename}.json", "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=4)
-            
-    if format in ['csv', 'both']:
-        with open(f"{filename}.csv", 'w', encoding='utf-8', newline='') as f:
+        written.append(f"{filename}.json")
+
+    if format in ("csv", "both"):
+        with open(f"{filename}.csv", "w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=data[0].keys())
             writer.writeheader()
             writer.writerows(data)
-            
-    logging.info(f"💾 Данные сохранены в {filename}.{format}")
+        written.append(f"{filename}.csv")
 
-async def main():
+    logging.info("Saved %d row(s) to %s", len(data), ", ".join(written))
+
+
+async def main() -> None:
     parser = argparse.ArgumentParser(description="Universal Stealth Web Scraper")
-    parser.add_argument("--url", required=True, help="Целевой URL")
-    parser.add_argument("--selector", required=True, help="CSS селектор для поиска (например, 'h2.title')")
-    parser.add_argument("--output", default="results", help="Имя выходного файла")
-    parser.add_argument("--format", choices=['json', 'csv', 'both'], default='both', help="Формат сохранения")
-    parser.add_argument("--proxy", help="Прокси в формате http://user:pass@ip:port")
-    
+    parser.add_argument("--url", required=True, help="Target URL")
+    parser.add_argument("--selector", required=True, help="CSS selector to extract, e.g. 'h2.title'")
+    parser.add_argument("--output", default="results", help="Output file name, without extension")
+    parser.add_argument("--format", choices=["json", "csv", "both"], default="both", help="Output format")
+    parser.add_argument("--proxy", help="Proxy as http://user:pass@ip:port")
+    parser.add_argument("--retries", type=int, default=3, help="Attempts before giving up (default: 3)")
+
     args = parser.parse_args()
 
-    results = await scrape_data(args.url, args.selector, args.proxy)
+    results = await scrape_data(args.url, args.selector, args.proxy, args.retries)
     save_results(results, args.output, args.format)
+
 
 if __name__ == "__main__":
     asyncio.run(main())
